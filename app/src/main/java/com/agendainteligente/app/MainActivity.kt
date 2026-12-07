@@ -1,0 +1,405 @@
+
+package com.agendainteligente.app
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.Bundle
+import android.provider.CalendarContract
+import android.speech.RecognizerIntent
+import android.view.Gravity
+import android.view.ViewGroup
+import android.widget.*
+import java.util.Calendar
+import java.util.TimeZone
+
+class MainActivity : Activity() {
+
+    private lateinit var titleInput: EditText
+    private lateinit var dateButton: Button
+    private lateinit var timeButton: Button
+    private lateinit var reminderButton: Button
+
+    private val eventDate = Calendar.getInstance()
+    private var reminderMinutes = 15
+
+    private val reminders = listOf(
+        "Sem lembrete",
+        "Na hora",
+        "5 minutos antes",
+        "15 minutos antes",
+        "30 minutos antes",
+        "1 hora antes",
+        "1 dia antes"
+    )
+
+    private val reminderValues = listOf(
+        -1, 0, 5, 15, 30, 60, 1440
+    )
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        createScreen()
+    }
+
+    private fun createScreen() {
+        val scroll = ScrollView(this)
+        val layout = LinearLayout(this)
+
+        layout.orientation = LinearLayout.VERTICAL
+        layout.setPadding(28, 35, 28, 30)
+        layout.setBackgroundColor(Color.rgb(245, 247, 251))
+
+        scroll.addView(layout)
+
+        val heading = TextView(this)
+        heading.text = "Agenda Inteligente"
+        heading.textSize = 27f
+        heading.setTextColor(Color.rgb(25, 48, 78))
+        heading.gravity = Gravity.CENTER
+        layout.addView(heading)
+
+        val subtitle = TextView(this)
+        subtitle.text = "Organize seus compromissos"
+        subtitle.textSize = 16f
+        subtitle.gravity = Gravity.CENTER
+        subtitle.setPadding(0, 8, 0, 25)
+        layout.addView(subtitle)
+
+        titleInput = EditText(this)
+        titleInput.hint = "O que você precisa agendar?"
+        titleInput.textSize = 17f
+        titleInput.setSingleLine(true)
+        titleInput.setPadding(15, 15, 15, 15)
+        layout.addView(titleInput, params())
+
+        val voiceButton = makeButton("🎤 Falar compromisso")
+        voiceButton.setOnClickListener { startVoice() }
+        layout.addView(voiceButton, params())
+
+        dateButton = makeButton("")
+        updateDateText()
+        dateButton.setOnClickListener { chooseDate() }
+        layout.addView(dateButton, params())
+
+        timeButton = makeButton("")
+        updateTimeText()
+        timeButton.setOnClickListener { chooseTime() }
+        layout.addView(timeButton, params())
+
+        reminderButton = makeButton("")
+        updateReminderText()
+        reminderButton.setOnClickListener {
+            chooseReminder()
+        }
+        layout.addView(reminderButton, params())
+
+        val saveButton = makeButton("SALVAR NO CALENDÁRIO")
+        saveButton.setBackgroundColor(Color.rgb(32, 91, 160))
+        saveButton.setTextColor(Color.WHITE)
+        saveButton.setOnClickListener { saveEvent() }
+        layout.addView(saveButton, params())
+
+        setContentView(scroll)
+    }
+
+    private fun params(): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = 16
+        }
+    }
+
+    private fun makeButton(label: String): Button {
+        return Button(this).apply {
+            text = label
+            textSize = 15f
+            isAllCaps = false
+            setTextColor(Color.rgb(25, 48, 78))
+        }
+    }
+
+    private fun updateDateText() {
+        dateButton.text = String.format(
+            "📅 Data: %02d/%02d/%04d",
+            eventDate.get(Calendar.DAY_OF_MONTH),
+            eventDate.get(Calendar.MONTH) + 1,
+            eventDate.get(Calendar.YEAR)
+        )
+    }
+
+    private fun updateTimeText() {
+        timeButton.text = String.format(
+            "🕒 Horário: %02d:%02d",
+            eventDate.get(Calendar.HOUR_OF_DAY),
+            eventDate.get(Calendar.MINUTE)
+        )
+    }
+
+    private fun updateReminderText() {
+        val index = reminderValues.indexOf(reminderMinutes)
+        reminderButton.text =
+            "🔔 Lembrete: ${reminders.getOrElse(index) { "Personalizado" }}"
+    }
+
+    private fun chooseDate() {
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                eventDate.set(year, month, day)
+                updateDateText()
+            },
+            eventDate.get(Calendar.YEAR),
+            eventDate.get(Calendar.MONTH),
+            eventDate.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
+    private fun chooseTime() {
+        TimePickerDialog(
+            this,
+            { _, hour, minute ->
+                eventDate.set(Calendar.HOUR_OF_DAY, hour)
+                eventDate.set(Calendar.MINUTE, minute)
+                eventDate.set(Calendar.SECOND, 0)
+                updateTimeText()
+            },
+            eventDate.get(Calendar.HOUR_OF_DAY),
+            eventDate.get(Calendar.MINUTE),
+            true
+        ).show()
+    }
+
+    private fun chooseReminder() {
+        AlertDialog.Builder(this)
+            .setTitle("Escolha quando deseja ser avisado")
+            .setSingleChoiceItems(
+                reminders.toTypedArray(),
+                reminderValues.indexOf(reminderMinutes)
+            ) { dialog, which ->
+                reminderMinutes = reminderValues[which]
+                updateReminderText()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
+    private fun startVoice() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                101
+            )
+            return
+        }
+
+        try {
+            val intent = Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            ).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE,
+                    "pt-BR"
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_PROMPT,
+                    "Fale o nome do compromisso"
+                )
+            }
+
+            startActivityForResult(intent, 102)
+
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Reconhecimento de voz indisponível.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    @Deprecated("Compatibilidade com reconhecimento de voz")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 102 && resultCode == RESULT_OK) {
+            val results = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
+
+            if (!results.isNullOrEmpty()) {
+                titleInput.setText(results[0])
+            }
+        }
+    }
+
+    private fun saveEvent() {
+        val title = titleInput.text.toString().trim()
+
+        if (title.isEmpty()) {
+            titleInput.error = "Digite ou fale o compromisso"
+            return
+        }
+
+        if (eventDate.timeInMillis <= System.currentTimeMillis()) {
+            Toast.makeText(
+                this,
+                "Escolha uma data e horário futuros.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val permissions = arrayOf(
+            Manifest.permission.READ_CALENDAR,
+            Manifest.permission.WRITE_CALENDAR
+        )
+
+        val missing = permissions.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), 103)
+            return
+        }
+
+        try {
+            insertCalendarEvent(title)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "Não foi possível salvar: ${e.message}",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    private fun insertCalendarEvent(title: String) {
+        val projection = arrayOf(
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL,
+            CalendarContract.Calendars.VISIBLE,
+            CalendarContract.Calendars.IS_PRIMARY
+        )
+
+        val cursor = contentResolver.query(
+            CalendarContract.Calendars.CONTENT_URI,
+            projection,
+            null,
+            null,
+            null
+        )
+
+        var calendarId: Long? = null
+
+        cursor?.use {
+            val idColumn = it.getColumnIndex(
+                CalendarContract.Calendars._ID
+            )
+            val accessColumn = it.getColumnIndex(
+                CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
+            )
+            val visibleColumn = it.getColumnIndex(
+                CalendarContract.Calendars.VISIBLE
+            )
+            val primaryColumn = it.getColumnIndex(
+                CalendarContract.Calendars.IS_PRIMARY
+            )
+
+            while (it.moveToNext()) {
+                val access = it.getInt(accessColumn)
+                val visible = it.getInt(visibleColumn) == 1
+
+                if (
+                    visible &&
+                    access >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR
+                ) {
+                    val id = it.getLong(idColumn)
+                    val primary = it.getInt(primaryColumn) == 1
+
+                    if (calendarId == null || primary) {
+                        calendarId = id
+                    }
+
+                    if (primary) break
+                }
+            }
+        }
+
+        if (calendarId == null) {
+            Toast.makeText(
+                this,
+                "Nenhum calendário disponível para gravação.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        val start = eventDate.timeInMillis
+        val end = start + 60 * 60 * 1000L
+
+        val values = ContentValues().apply {
+            put(CalendarContract.Events.DTSTART, start)
+            put(CalendarContract.Events.DTEND, end)
+            put(CalendarContract.Events.TITLE, title)
+            put(CalendarContract.Events.CALENDAR_ID, calendarId!!)
+            put(
+                CalendarContract.Events.EVENT_TIMEZONE,
+                TimeZone.getDefault().id
+            )
+            put(CalendarContract.Events.HAS_ALARM, if (reminderMinutes >= 0) 1 else 0)
+        }
+
+        val eventUri = contentResolver.insert(
+            CalendarContract.Events.CONTENT_URI,
+            values
+        ) ?: throw Exception("Falha ao criar o compromisso")
+
+        val eventId = eventUri.lastPathSegment?.toLong()
+            ?: throw Exception("Não foi possível identificar o evento")
+
+        if (reminderMinutes >= 0) {
+            val reminder = ContentValues().apply {
+                put(CalendarContract.Reminders.EVENT_ID, eventId)
+                put(CalendarContract.Reminders.MINUTES, reminderMinutes)
+                put(
+                    CalendarContract.Reminders.METHOD,
+                    CalendarContract.Reminders.METHOD_ALERT
+                )
+            }
+
+            contentResolver.insert(
+                CalendarContract.Reminders.CONTENT_URI,
+                reminder
+            )
+        }
+
+        Toast.makeText(
+            this,
+            "Compromisso salvo no calendário!",
+            Toast.LENGTH_LONG
+        ).show()
+
+        titleInput.text.clear()
+    }
+}

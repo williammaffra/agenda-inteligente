@@ -44,6 +44,27 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
           "$SDKMANAGER" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
+      - name: Diagnosticar AndroidManifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          p = Path("app/src/main/AndroidManifest.xml")
+          print("Arquivo encontrado:", p.exists())
+
+          data = p.read_bytes()
+          print("Primeiros bytes:", repr(data[:100]))
+          print("Tamanho:", len(data))
+
+          try:
+              ET.fromstring(data)
+              print("XML VALIDO")
+          except Exception as e:
+              print("ERRO XML:", repr(e))
+              raise
+          PY
+
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:

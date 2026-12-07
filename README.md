@@ -1,4 +1,3 @@
-
 # Agenda Inteligente
 
 Aplicativo Android para gerenciamento de compromissos.

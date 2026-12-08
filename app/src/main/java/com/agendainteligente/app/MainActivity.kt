@@ -24,12 +24,10 @@ import java.util.TimeZone
 
 class MainActivity : Activity() {
 private lateinit var agendaText: TextView
-
     private lateinit var titleInput: EditText
     private lateinit var dateButton: Button
     private lateinit var timeButton: Button
     private lateinit var reminderButton: Button
-private lateinit var agendaText: TextView
     private val eventDate = Calendar.getInstance()
     private var reminderMinutes = 15
 

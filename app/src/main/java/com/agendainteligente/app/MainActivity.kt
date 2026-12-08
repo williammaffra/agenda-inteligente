@@ -1,6 +1,9 @@
 
 package com.agendainteligente.app
 
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
@@ -25,7 +28,7 @@ class MainActivity : Activity() {
     private lateinit var dateButton: Button
     private lateinit var timeButton: Button
     private lateinit var reminderButton: Button
-
+private lateinit var agendaText: TextView
     private val eventDate = Calendar.getInstance()
     private var reminderMinutes = 15
 
@@ -105,8 +108,20 @@ class MainActivity : Activity() {
         saveButton.setTextColor(Color.WHITE)
         saveButton.setOnClickListener { saveEvent() }
         layout.addView(saveButton, params())
+val agendaHeading = TextView(this)
+agendaHeading.text = "📅 Próximos compromissos"
+agendaHeading.textSize = 21f
+agendaHeading.setTextColor(Color.rgb(25, 48, 78))
+agendaHeading.setPadding(0, 25, 0, 15)
+layout.addView(agendaHeading)
 
+agendaText = TextView(this)
+agendaText.textSize = 16f
+agendaText.setTextColor(Color.DKGRAY)
+agendaText.setPadding(12, 12, 12, 12)
+layout.addView(agendaText, params())
         setContentView(scroll)
+loadAgenda()
     }
 
     private fun params(): LinearLayout.LayoutParams {
@@ -401,5 +416,73 @@ class MainActivity : Activity() {
         ).show()
 
         titleInput.text.clear()
+loadAgenda()
     }
 }
+
+private fun loadAgenda() {
+
+    if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        agendaText.text = "Autorize o acesso ao calendário para visualizar seus compromissos."
+        return
+    }
+
+    val start = System.currentTimeMillis()
+    val end = start + 90L * 24 * 60 * 60 * 1000
+
+    val uri = CalendarContract.Instances.CONTENT_URI
+        .buildUpon()
+        .appendPath(start.toString())
+        .appendPath(end.toString())
+        .build()
+
+    val projection = arrayOf(
+        CalendarContract.Instances.TITLE,
+        CalendarContract.Instances.BEGIN
+    )
+
+    val cursor = contentResolver.query(
+        uri,
+        projection,
+        null,
+        null,
+        "${CalendarContract.Instances.BEGIN} ASC"
+    )
+
+    val formatter = SimpleDateFormat(
+        "dd/MM/yyyy 'às' HH:mm",
+        Locale("pt", "BR")
+    )
+
+    val result = StringBuilder()
+
+    cursor?.use {
+        val titleColumn = it.getColumnIndex(
+            CalendarContract.Instances.TITLE
+        )
+
+        val beginColumn = it.getColumnIndex(
+            CalendarContract.Instances.BEGIN
+        )
+
+        while (it.moveToNext()) {
+            val title = it.getString(titleColumn)
+            val begin = it.getLong(beginColumn)
+
+            result.append("• ")
+            result.append(title)
+            result.append("\n")
+            result.append(formatter.format(Date(begin)))
+            result.append("\n\n")
+        }
+    }
+
+    agendaText.text = if (result.isEmpty()) {
+        "Nenhum compromisso nos próximos 90 dias."
+    } else {
+        result.toString()
+    }
+}
+

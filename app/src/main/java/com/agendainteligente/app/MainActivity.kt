@@ -1,6 +1,6 @@
-
 package com.agendainteligente.app
 
+import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -23,6 +23,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 class MainActivity : Activity() {
+private lateinit var agendaText: TextView
 
     private lateinit var titleInput: EditText
     private lateinit var dateButton: Button

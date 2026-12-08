@@ -417,7 +417,6 @@ loadAgenda()
         titleInput.text.clear()
 loadAgenda()
     }
-}
 
 private fun loadAgenda() {
 

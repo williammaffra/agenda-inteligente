@@ -97,21 +97,13 @@ private val selectedReminderMinutes = mutableSetOf(15)
         layout.addView(timeButton, params())
 
         reminderButton = makeButton("")
-        updateReminderText()
-        
-private fun updateReminderText() {
+updateReminderText()
 
-    val selected = reminderValues.filter {
-        it in selectedReminderMinutes
-    }
+reminderButton.setOnClickListener {
+    chooseReminder()
+}
 
-    val description = if (selected.isEmpty()) {
-        "Sem lembrete"
-    } else {
-        selected.mapNotNull { value ->
-            reminders.getOrNull(reminderValues.indexOf(value))
-        }.joinToString(", ")
-    }
+layout.addView(reminderButton, params())
 
     reminderButton.text = "🔔 Lembretes: $description"
 }
@@ -137,6 +129,24 @@ layout.addView(agendaText, params())
         setContentView(scroll)
 loadAgenda()
     }
+
+private fun updateReminderText() {
+
+    val selected = reminderValues.filter {
+        it in selectedReminderMinutes
+    }
+
+    val description = if (selected.isEmpty()) {
+        "Sem lembrete"
+    } else {
+        selected.mapNotNull { value ->
+            reminders.getOrNull(reminderValues.indexOf(value))
+        }.joinToString(", ")
+    }
+
+    reminderButton.text = "🔔 Lembretes: $description"
+}
+
 
     private fun params(): LinearLayout.LayoutParams {
         return LinearLayout.LayoutParams(

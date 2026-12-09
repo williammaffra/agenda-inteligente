@@ -51,84 +51,100 @@ private val selectedReminderMinutes = mutableSetOf(15)
         createScreen()
     }
 
-    private fun createScreen() {
-        val scroll = ScrollView(this)
-        val layout = LinearLayout(this)
+    
+private fun createScreen() {
+    val scroll = ScrollView(this)
+    val layout = LinearLayout(this)
 
-        layout.orientation = LinearLayout.VERTICAL
-        layout.setPadding(28, 35, 28, 30)
-        layout.setBackgroundColor(Color.rgb(245, 247, 251))
+    layout.orientation = LinearLayout.VERTICAL
+    layout.setPadding(28, 35, 28, 30)
+    layout.setBackgroundColor(Color.rgb(245, 247, 251))
 
-        scroll.addView(layout)
+    scroll.addView(layout)
 
-        val heading = TextView(this)
-        heading.text = "Agenda Inteligente"
-        heading.textSize = 27f
-        heading.setTextColor(Color.rgb(25, 48, 78))
-        heading.gravity = Gravity.CENTER
-        layout.addView(heading)
+    val heading = TextView(this)
+    heading.text = "Agenda Inteligente"
+    heading.textSize = 27f
+    heading.setTextColor(Color.rgb(25, 48, 78))
+    heading.gravity = Gravity.CENTER
+    layout.addView(heading)
 
-        val subtitle = TextView(this)
-        subtitle.text = "Organize seus compromissos"
-        subtitle.textSize = 16f
-        subtitle.gravity = Gravity.CENTER
-        subtitle.setPadding(0, 8, 0, 25)
-        layout.addView(subtitle)
+    val subtitle = TextView(this)
+    subtitle.text = "Organize seus compromissos"
+    subtitle.textSize = 16f
+    subtitle.gravity = Gravity.CENTER
+    subtitle.setPadding(0, 8, 0, 25)
+    layout.addView(subtitle)
 
-        titleInput = EditText(this)
-        titleInput.hint = "O que você precisa agendar?"
-        titleInput.textSize = 17f
-        titleInput.setSingleLine(true)
-        titleInput.setPadding(15, 15, 15, 15)
-        layout.addView(titleInput, params())
+    titleInput = EditText(this)
+    titleInput.hint = "O que você precisa agendar?"
+    titleInput.textSize = 17f
+    titleInput.setSingleLine(true)
+    titleInput.setPadding(15, 15, 15, 15)
+    layout.addView(titleInput, params())
 
-        val voiceButton = makeButton("🎤 Falar compromisso")
-        voiceButton.setOnClickListener { startVoice() }
-        layout.addView(voiceButton, params())
+    val voiceButton = makeButton("🎤 Falar compromisso")
+    voiceButton.setOnClickListener { startVoice() }
+    layout.addView(voiceButton, params())
 
-        dateButton = makeButton("")
-        updateDateText()
-        dateButton.setOnClickListener { chooseDate() }
-        layout.addView(dateButton, params())
+    dateButton = makeButton("")
+    updateDateText()
+    dateButton.setOnClickListener { chooseDate() }
+    layout.addView(dateButton, params())
 
-        timeButton = makeButton("")
-        updateTimeText()
-        timeButton.setOnClickListener { chooseTime() }
-        layout.addView(timeButton, params())
+    timeButton = makeButton("")
+    updateTimeText()
+    timeButton.setOnClickListener { chooseTime() }
+    layout.addView(timeButton, params())
 
-        reminderButton = makeButton("")
-updateReminderText()
+    reminderButton = makeButton("")
+    updateReminderText()
+    reminderButton.setOnClickListener {
+        chooseReminder()
+    }
+    layout.addView(reminderButton, params())
 
-reminderButton.setOnClickListener {
-    chooseReminder()
+    val saveButton = makeButton("SALVAR NO CALENDÁRIO")
+    saveButton.setBackgroundColor(Color.rgb(32, 91, 160))
+    saveButton.setTextColor(Color.WHITE)
+    saveButton.setOnClickListener { saveEvent() }
+    layout.addView(saveButton, params())
+
+    val agendaHeading = TextView(this)
+    agendaHeading.text = "📅 Próximos compromissos"
+    agendaHeading.textSize = 21f
+    agendaHeading.setTextColor(Color.rgb(25, 48, 78))
+    agendaHeading.setPadding(0, 25, 0, 15)
+    layout.addView(agendaHeading)
+
+    agendaText = TextView(this)
+    agendaText.textSize = 16f
+    agendaText.setTextColor(Color.DKGRAY)
+    agendaText.setPadding(12, 12, 12, 12)
+    layout.addView(agendaText, params())
+    setContentView(scroll)
+    loadAgenda()
 }
 
-layout.addView(reminderButton, params())
+private fun updateReminderText() {
+
+    val selected = reminderValues.filter {
+        it in selectedReminderMinutes
+    }
+
+    val description = if (selected.isEmpty()) {
+        "Sem lembrete"
+    } else {
+        selected.mapNotNull { value ->
+            reminders.getOrNull(reminderValues.indexOf(value))
+        }.joinToString(", ")
+    }
 
     reminderButton.text = "🔔 Lembretes: $description"
 }
-        layout.addView(reminderButton, params())
-
-        val saveButton = makeButton("SALVAR NO CALENDÁRIO")
-        saveButton.setBackgroundColor(Color.rgb(32, 91, 160))
-        saveButton.setTextColor(Color.WHITE)
-        saveButton.setOnClickListener { saveEvent() }
-        layout.addView(saveButton, params())
-val agendaHeading = TextView(this)
-agendaHeading.text = "📅 Próximos compromissos"
-agendaHeading.textSize = 21f
-agendaHeading.setTextColor(Color.rgb(25, 48, 78))
-agendaHeading.setPadding(0, 25, 0, 15)
-layout.addView(agendaHeading)
-
-agendaText = TextView(this)
-agendaText.textSize = 16f
-agendaText.setTextColor(Color.DKGRAY)
-agendaText.setPadding(12, 12, 12, 12)
-layout.addView(agendaText, params())
-        setContentView(scroll)
-loadAgenda()
-    }
+    setContentView(scroll)
+    loadAgenda()
+}
 
 private fun updateReminderText() {
 
@@ -183,11 +199,24 @@ private fun updateReminderText() {
         )
     }
 
-    private fun updateReminderText() {
-        val index = reminderValues.indexOf(reminderMinutes)
-        reminderButton.text =
-            "🔔 Lembrete: ${reminders.getOrElse(index) { "Personalizado" }}"
+    
+private fun updateReminderText() {
+
+    val selected = reminderValues.filter {
+        it in selectedReminderMinutes
     }
+
+    val description = if (selected.isEmpty()) {
+        "Sem lembrete"
+    } else {
+        selected.mapNotNull { value ->
+            reminders.getOrNull(reminderValues.indexOf(value))
+        }.joinToString(", ")
+    }
+
+    reminderButton.text = "🔔 Lembretes: $description"
+}
+
 
     private fun chooseDate() {
         DatePickerDialog(

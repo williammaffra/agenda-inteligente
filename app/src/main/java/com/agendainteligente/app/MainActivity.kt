@@ -31,6 +31,13 @@ class MainActivity : Activity() {
     private lateinit var reminderButton: Button
 
     private val eventDate = Calendar.getInstance()
+// Configurações do calendário visual
+private var calendarViewMode = "MÊS"
+
+private val displayedDate = Calendar.getInstance()
+
+private lateinit var calendarContainer: LinearLayout
+private lateinit var calendarTitle: TextView
 
     private val reminders = listOf(
         "Na hora",
@@ -76,6 +83,23 @@ class MainActivity : Activity() {
         subtitle.gravity = Gravity.CENTER
         subtitle.setPadding(0, 8, 0, 25)
         layout.addView(subtitle)
+
+// Área do calendário visual
+val calendarHeading = TextView(this)
+calendarHeading.text = "📅 Meu calendário"
+calendarHeading.textSize = 21f
+calendarHeading.setTextColor(Color.rgb(25, 48, 78))
+calendarHeading.setPadding(0, 15, 0, 12)
+layout.addView(calendarHeading)
+
+calendarContainer = LinearLayout(this)
+calendarContainer.orientation = LinearLayout.VERTICAL
+calendarContainer.setPadding(12, 12, 12, 12)
+calendarContainer.setBackgroundColor(Color.WHITE)
+
+layout.addView(calendarContainer, params())
+
+createCalendarView()
 
         titleInput = EditText(this)
         titleInput.hint = "O que você precisa agendar?"
@@ -125,6 +149,184 @@ class MainActivity : Activity() {
         setContentView(scroll)
         loadAgenda()
     }
+
+private fun createCalendarView() {
+
+    calendarContainer.removeAllViews()
+
+    val navigation = LinearLayout(this)
+    navigation.orientation = LinearLayout.HORIZONTAL
+    navigation.gravity = Gravity.CENTER_VERTICAL
+
+    val previousButton = makeButton("◀")
+    previousButton.setOnClickListener {
+        navigateCalendar(-1)
+    }
+
+    calendarTitle = TextView(this)
+    calendarTitle.textSize = 18f
+    calendarTitle.setTextColor(Color.rgb(25, 48, 78))
+    calendarTitle.gravity = Gravity.CENTER
+    calendarTitle.layoutParams = LinearLayout.LayoutParams(
+        0,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        1f
+    )
+
+    val nextButton = makeButton("▶")
+    nextButton.setOnClickListener {
+        navigateCalendar(1)
+    }
+
+    navigation.addView(previousButton)
+    navigation.addView(calendarTitle)
+    navigation.addView(nextButton)
+
+    calendarContainer.addView(navigation, params())
+
+    val modes = LinearLayout(this)
+    modes.orientation = LinearLayout.HORIZONTAL
+
+    listOf("DIA", "SEMANA", "MÊS").forEach { mode ->
+
+        val button = makeButton(mode)
+
+        button.setOnClickListener {
+            calendarViewMode = mode
+            createCalendarView()
+        }
+
+        modes.addView(
+            button,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        )
+    }
+
+    calendarContainer.addView(modes)
+renderCalendarDates()
+}
+
+private fun renderCalendarDates() {
+
+    val dateFormat = when (calendarViewMode) {
+        "DIA" -> "dd 'de' MMMM 'de' yyyy"
+        "SEMANA" -> "'Semana de' dd/MM/yyyy"
+        else -> "MMMM 'de' yyyy"
+    }
+
+    calendarTitle.text = SimpleDateFormat(
+        dateFormat,
+        Locale("pt", "BR")
+    ).format(displayedDate.time)
+
+    val calendar = displayedDate.clone() as Calendar
+
+    if (calendarViewMode == "DIA") {
+
+        val day = TextView(this)
+        day.text = SimpleDateFormat(
+            "EEEE, dd 'de' MMMM",
+            Locale("pt", "BR")
+        ).format(calendar.time)
+
+        day.textSize = 20f
+        day.gravity = Gravity.CENTER
+        day.setTextColor(Color.rgb(32, 91, 160))
+        day.setPadding(10, 25, 10, 25)
+
+        calendarContainer.addView(day)
+
+    } else {
+
+        if (calendarViewMode == "SEMANA") {
+            calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+        } else {
+            calendar.set(Calendar.DAY_OF_MONTH, 1)
+            calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+
+            if (calendar.get(Calendar.MONTH) != displayedDate.get(Calendar.MONTH)) {
+                calendar.add(Calendar.DAY_OF_MONTH, -7)
+            }
+        }
+
+        val grid = GridLayout(this)
+        grid.columnCount = 7
+
+        val weekDays = listOf("D", "S", "T", "Q", "Q", "S", "S")
+
+        weekDays.forEach { name ->
+            val label = TextView(this)
+            label.text = name
+            label.gravity = Gravity.CENTER
+            label.textSize = 13f
+            label.setTextColor(Color.DKGRAY)
+
+            grid.addView(label, GridLayout.LayoutParams().apply {
+                width = 0
+                height = 48
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            })
+        }
+
+        val totalDays = if (calendarViewMode == "SEMANA") 7 else 42
+
+        repeat(totalDays) {
+
+            val date = calendar.clone() as Calendar
+            val dayButton = makeButton(
+                calendar.get(Calendar.DAY_OF_MONTH).toString()
+            )
+
+            val sameMonth = calendar.get(Calendar.MONTH) ==
+                displayedDate.get(Calendar.MONTH)
+
+            dayButton.alpha = if (
+                calendarViewMode == "MÊS" && !sameMonth
+            ) 0.35f else 1f
+
+            dayButton.setOnClickListener {
+                displayedDate.timeInMillis = date.timeInMillis
+                calendarViewMode = "DIA"
+                createCalendarView()
+            }
+
+            grid.addView(dayButton, GridLayout.LayoutParams().apply {
+                width = 0
+                height = 48
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            })
+
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+        }
+
+        calendarContainer.addView(grid)
+    }
+}
+
+private fun navigateCalendar(direction: Int) {
+
+    when (calendarViewMode) {
+
+        "DIA" -> {
+            displayedDate.add(Calendar.DAY_OF_MONTH, direction)
+        }
+
+        "SEMANA" -> {
+            displayedDate.add(Calendar.WEEK_OF_YEAR, direction)
+        }
+
+        "MÊS" -> {
+            displayedDate.add(Calendar.MONTH, direction)
+        }
+    }
+
+    createCalendarView()
+
+}
 
     private fun params(): LinearLayout.LayoutParams {
         return LinearLayout.LayoutParams(

@@ -427,6 +427,7 @@ private fun chooseReminder() {
                 CalendarContract.Events.EVENT_TIMEZONE,
                 TimeZone.getDefault().id
             )
+
 put(
     CalendarContract.Events.HAS_ALARM,
     if (selectedReminderMinutes.isNotEmpty()) 1 else 0

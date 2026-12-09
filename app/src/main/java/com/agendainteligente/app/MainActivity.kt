@@ -29,21 +29,22 @@ private lateinit var agendaText: TextView
     private lateinit var timeButton: Button
     private lateinit var reminderButton: Button
     private val eventDate = Calendar.getInstance()
-    private var reminderMinutes = 15
+    
+private val reminders = listOf(
+    "Na hora",
+    "5 minutos antes",
+    "15 minutos antes",
+    "30 minutos antes",
+    "1 hora antes",
+    "1 dia antes"
+)
 
-    private val reminders = listOf(
-        "Sem lembrete",
-        "Na hora",
-        "5 minutos antes",
-        "15 minutos antes",
-        "30 minutos antes",
-        "1 hora antes",
-        "1 dia antes"
-    )
+private val reminderValues = listOf(
+    0, 5, 15, 30, 60, 1440
+)
 
-    private val reminderValues = listOf(
-        -1, 0, 5, 15, 30, 60, 1440
-    )
+// Lembrete padrão: 15 minutos
+private val selectedReminderMinutes = mutableSetOf(15)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,9 +98,23 @@ private lateinit var agendaText: TextView
 
         reminderButton = makeButton("")
         updateReminderText()
-        reminderButton.setOnClickListener {
-            chooseReminder()
-        }
+        
+private fun updateReminderText() {
+
+    val selected = reminderValues.filter {
+        it in selectedReminderMinutes
+    }
+
+    val description = if (selected.isEmpty()) {
+        "Sem lembrete"
+    } else {
+        selected.mapNotNull { value ->
+            reminders.getOrNull(reminderValues.indexOf(value))
+        }.joinToString(", ")
+    }
+
+    reminderButton.text = "🔔 Lembretes: $description"
+}
         layout.addView(reminderButton, params())
 
         val saveButton = makeButton("SALVAR NO CALENDÁRIO")
@@ -192,20 +207,51 @@ loadAgenda()
         ).show()
     }
 
-    private fun chooseReminder() {
-        AlertDialog.Builder(this)
-            .setTitle("Escolha quando deseja ser avisado")
-            .setSingleChoiceItems(
-                reminders.toTypedArray(),
-                reminderValues.indexOf(reminderMinutes)
-            ) { dialog, which ->
-                reminderMinutes = reminderValues[which]
-                updateReminderText()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancelar", null)
-            .show()
+    
+private fun chooseReminder() {
+
+    val checked = BooleanArray(reminderValues.size) {
+        selectedReminderMinutes.contains(reminderValues[it])
     }
+
+    val temporarySelection = selectedReminderMinutes.toMutableSet()
+
+    AlertDialog.Builder(this)
+        .setTitle("Escolha seus lembretes")
+
+        .setMultiChoiceItems(
+            reminders.toTypedArray(),
+            checked
+        ) { _, which, isChecked ->
+
+            val value = reminderValues[which]
+
+            if (isChecked) {
+                temporarySelection.add(value)
+            } else {
+                temporarySelection.remove(value)
+            }
+        }
+
+        .setPositiveButton("Confirmar") { _, _ ->
+
+            selectedReminderMinutes.clear()
+            selectedReminderMinutes.addAll(temporarySelection)
+
+            updateReminderText()
+        }
+
+        .setNegativeButton("Cancelar", null)
+
+        .setNeutralButton("Sem lembrete") { _, _ ->
+
+            selectedReminderMinutes.clear()
+            updateReminderText()
+        }
+
+        .show()
+}
+
 
     private fun startVoice() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -381,7 +427,10 @@ loadAgenda()
                 CalendarContract.Events.EVENT_TIMEZONE,
                 TimeZone.getDefault().id
             )
-            put(CalendarContract.Events.HAS_ALARM, if (reminderMinutes >= 0) 1 else 0)
+put(
+    CalendarContract.Events.HAS_ALARM,
+    if (selectedReminderMinutes.isNotEmpty()) 1 else 0
+)
         }
 
         val eventUri = contentResolver.insert(
@@ -392,21 +441,33 @@ loadAgenda()
         val eventId = eventUri.lastPathSegment?.toLong()
             ?: throw Exception("Não foi possível identificar o evento")
 
-        if (reminderMinutes >= 0) {
-            val reminder = ContentValues().apply {
-                put(CalendarContract.Reminders.EVENT_ID, eventId)
-                put(CalendarContract.Reminders.MINUTES, reminderMinutes)
-                put(
-                    CalendarContract.Reminders.METHOD,
-                    CalendarContract.Reminders.METHOD_ALERT
-                )
-            }
+        
+selectedReminderMinutes.sorted().forEach { minutes ->
 
-            contentResolver.insert(
-                CalendarContract.Reminders.CONTENT_URI,
-                reminder
-            )
-        }
+    val reminder = ContentValues().apply {
+
+        put(
+            CalendarContract.Reminders.EVENT_ID,
+            eventId
+        )
+
+        put(
+            CalendarContract.Reminders.MINUTES,
+            minutes
+        )
+
+        put(
+            CalendarContract.Reminders.METHOD,
+            CalendarContract.Reminders.METHOD_ALERT
+        )
+    }
+
+    contentResolver.insert(
+        CalendarContract.Reminders.CONTENT_URI,
+        reminder
+    )
+}
+
 
         Toast.makeText(
             this,

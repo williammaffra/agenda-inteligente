@@ -983,4 +983,3 @@ private fun addDashboardSection(
         dashboardContainer.addView(card, cardParams)
     }
 }
-}

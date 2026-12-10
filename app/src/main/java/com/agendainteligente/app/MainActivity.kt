@@ -899,7 +899,6 @@ private fun loadDashboard() {
     )
 }
 
-}
 private fun addDashboardSection(
     sectionTitle: String,
     events: List<Triple<String, Long, String>>,

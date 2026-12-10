@@ -24,7 +24,8 @@ import java.util.TimeZone
 
 class MainActivity : Activity() {
 
-    private lateinit var agendaText: TextView
+    private lateinit var dashboardContainer: LinearLayout
+private val completedEvents = mutableSetOf<String>()
     private lateinit var titleInput: EditText
     private lateinit var dateButton: Button
     private lateinit var timeButton: Button
@@ -56,9 +57,17 @@ private lateinit var calendarTitle: TextView
     private val selectedReminderMinutes = mutableSetOf(15)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        createScreen()
-    }
+    super.onCreate(savedInstanceState)
+
+    val savedEvents = getSharedPreferences(
+        "agenda_inteligente",
+        MODE_PRIVATE
+    ).getStringSet("concluidos", emptySet())
+
+    completedEvents.addAll(savedEvents ?: emptySet())
+
+    createScreen()
+}
 
     private fun createScreen() {
         val scroll = ScrollView(this)
@@ -140,14 +149,15 @@ createCalendarView()
         agendaHeading.setPadding(0, 25, 0, 15)
         layout.addView(agendaHeading)
 
-        agendaText = TextView(this)
-        agendaText.textSize = 16f
-        agendaText.setTextColor(Color.DKGRAY)
-        agendaText.setPadding(12, 12, 12, 12)
-        layout.addView(agendaText, params())
+        dashboardContainer = LinearLayout(this)
+dashboardContainer.orientation = LinearLayout.VERTICAL
+dashboardContainer.setPadding(12, 12, 12, 12)
+dashboardContainer.setBackgroundColor(Color.WHITE)
+
+layout.addView(dashboardContainer, params())
 
         setContentView(scroll)
-        loadAgenda()
+loadDashboard()
     }
 
 private fun createCalendarView() {
@@ -777,16 +787,10 @@ private fun navigateCalendar(direction: Int) {
         ).show()
 
         titleInput.text.clear()
-        loadAgenda()
+        loadDashboard()
+createCalendarView()
     }
 
-    private fun loadAgenda() {
-        if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
-            agendaText.text =
-                "Autorize o acesso ao calendário para visualizar seus compromissos."
-            return
         }
 
         val start = System.currentTimeMillis()
@@ -845,4 +849,182 @@ private fun navigateCalendar(direction: Int) {
             result.toString()
         }
     }
+private fun saveCompletedEvents() {
+    getSharedPreferences(
+        "agenda_inteligente",
+        MODE_PRIVATE
+    ).edit()
+        .putStringSet("concluidos", completedEvents.toSet())
+        .apply()
+}
+private fun loadDashboard() {
+
+    dashboardContainer.removeAllViews()
+
+    if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        val message = TextView(this)
+        message.text = "Autorize o acesso ao calendário para visualizar o painel."
+        message.textSize = 16f
+        dashboardContainer.addView(message)
+        return
+    }
+
+    val now = System.currentTimeMillis()
+
+    val todayStart = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    val tomorrow = Calendar.getInstance().apply {
+        timeInMillis = todayStart
+        add(Calendar.DAY_OF_MONTH, 1)
+    }.timeInMillis
+
+    val start = now - 365L * 24 * 60 * 60 * 1000
+    val end = now + 90L * 24 * 60 * 60 * 1000
+
+    val uri = CalendarContract.Instances.CONTENT_URI
+        .buildUpon()
+        .appendPath(start.toString())
+        .appendPath(end.toString())
+        .build()
+
+    val projection = arrayOf(
+        CalendarContract.Instances.TITLE,
+        CalendarContract.Instances.BEGIN,
+        CalendarContract.Instances.END,
+        CalendarContract.Instances.EVENT_ID
+    )
+
+    val cursor = contentResolver.query(
+        uri,
+        projection,
+        null,
+        null,
+        "${CalendarContract.Instances.BEGIN} ASC"
+    )
+
+    val todayEvents = mutableListOf<Triple<String, Long, String>>()
+    val upcomingEvents = mutableListOf<Triple<String, Long, String>>()
+    val overdueEvents = mutableListOf<Triple<String, Long, String>>()
+    val finishedEvents = mutableListOf<Triple<String, Long, String>>()
+
+    cursor?.use {
+
+        val titleColumn = it.getColumnIndex(CalendarContract.Instances.TITLE)
+        val beginColumn = it.getColumnIndex(CalendarContract.Instances.BEGIN)
+        val endColumn = it.getColumnIndex(CalendarContract.Instances.END)
+        val idColumn = it.getColumnIndex(CalendarContract.Instances.EVENT_ID)
+
+        while (it.moveToNext()) {
+
+            val title = it.getString(titleColumn) ?: "Sem título"
+            val begin = it.getLong(beginColumn)
+            val finish = it.getLong(endColumn)
+            val eventId = it.getLong(idColumn)
+
+            val key = "$eventId-$begin"
+            val event = Triple(title, begin, key)
+
+            if (key in completedEvents) {
+                finishedEvents.add(event)
+            } else if (begin >= todayStart && begin < tomorrow) {
+                todayEvents.add(event)
+            } else if (finish <= now) {
+                overdueEvents.add(event)
+            } else if (begin > now) {
+                upcomingEvents.add(event)
+            }
+        }
+    }
+
+    addDashboardSection("📅 COMPROMISSOS DE HOJE", todayEvents, false)
+    addDashboardSection("⏳ PRÓXIMOS COMPROMISSOS", upcomingEvents, false)
+    addDashboardSection("⚠️ COMPROMISSOS ATRASADOS", overdueEvents, false)
+    addDashboardSection("✅ CONCLUÍDOS", finishedEvents, true)
+}
+private fun addDashboardSection(
+    sectionTitle: String,
+    events: List<Triple<String, Long, String>>,
+    isCompletedSection: Boolean
+) {
+
+    val heading = TextView(this)
+    heading.text = "$sectionTitle (${events.size})"
+    heading.textSize = 19f
+    heading.setTextColor(Color.rgb(25, 48, 78))
+    heading.setPadding(0, 22, 0, 12)
+
+    dashboardContainer.addView(heading)
+
+    if (events.isEmpty()) {
+        val empty = TextView(this)
+        empty.text = "Nenhum compromisso nesta categoria."
+        empty.textSize = 14f
+        empty.setTextColor(Color.GRAY)
+        empty.setPadding(8, 8, 8, 12)
+
+        dashboardContainer.addView(empty)
+        return
+    }
+
+    val formatter = SimpleDateFormat(
+        "dd/MM/yyyy 'às' HH:mm",
+        Locale("pt", "BR")
+    )
+
+    events.forEach { event ->
+
+        val card = LinearLayout(this)
+        card.orientation = LinearLayout.VERTICAL
+        card.setPadding(16, 14, 16, 14)
+        card.setBackgroundColor(Color.rgb(245, 247, 251))
+
+        val title = TextView(this)
+        title.text = "📌 ${event.first}"
+        title.textSize = 17f
+        title.setTextColor(Color.rgb(25, 48, 78))
+
+        card.addView(title)
+
+        val date = TextView(this)
+        date.text = "🕒 ${formatter.format(Date(event.second))}"
+        date.textSize = 14f
+        date.setTextColor(Color.DKGRAY)
+
+        card.addView(date)
+
+        val actionButton = Button(this)
+
+        if (isCompletedSection) {
+            actionButton.text = "↩ Desmarcar conclusão"
+        } else {
+            actionButton.text = "✓ Marcar como concluído"
+        }
+
+        actionButton.setOnClickListener {
+
+            if (isCompletedSection) {
+                completedEvents.remove(event.third)
+            } else {
+                completedEvents.add(event.third)
+            }
+
+            saveCompletedEvents()
+            loadDashboard()
+        }
+
+        card.addView(actionButton)
+
+        val cardParams = params()
+        cardParams.bottomMargin = 10
+
+        dashboardContainer.addView(card, cardParams)
+    }
+}
 }

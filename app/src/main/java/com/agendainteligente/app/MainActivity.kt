@@ -799,6 +799,7 @@ private fun saveCompletedEvents() {
         .putStringSet("concluidos", completedEvents.toSet())
         .apply()
 }
+
 private fun loadDashboard() {
 
     dashboardContainer.removeAllViews()
@@ -853,8 +854,6 @@ private fun loadDashboard() {
 
     val todayEvents = mutableListOf<Triple<String, Long, String>>()
     val upcomingEvents = mutableListOf<Triple<String, Long, String>>()
-    val overdueEvents = mutableListOf<Triple<String, Long, String>>()
-    val finishedEvents = mutableListOf<Triple<String, Long, String>>()
 
     cursor?.use {
 
@@ -871,19 +870,34 @@ private fun loadDashboard() {
             val eventId = it.getLong(idColumn)
 
             val key = "$eventId-$begin"
+
+            // Ignorar compromissos concluídos ou encerrados
+            if (key in completedEvents || finish <= now) {
+                continue
+            }
+
             val event = Triple(title, begin, key)
 
-            if (key in completedEvents) {
-                finishedEvents.add(event)
-            } else if (begin >= todayStart && begin < tomorrow) {
+            if (begin >= todayStart && begin < tomorrow) {
                 todayEvents.add(event)
-            } else if (finish <= now) {
-                overdueEvents.add(event)
             } else if (begin > now) {
                 upcomingEvents.add(event)
             }
         }
     }
+
+    addDashboardSection(
+        "📅 COMPROMISSOS DE HOJE",
+        todayEvents,
+        false
+    )
+
+    addDashboardSection(
+        "⏳ PRÓXIMOS COMPROMISSOS",
+        upcomingEvents,
+        false
+    )
+}
 
     addDashboardSection("📅 COMPROMISSOS DE HOJE", todayEvents, false)
     addDashboardSection("⏳ PRÓXIMOS COMPROMISSOS", upcomingEvents, false)

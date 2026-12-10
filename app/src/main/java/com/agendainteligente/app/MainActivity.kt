@@ -243,15 +243,21 @@ private fun renderCalendarDates() {
     } else {
 
         if (calendarViewMode == "SEMANA") {
-            calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
-        } else {
-            calendar.set(Calendar.DAY_OF_MONTH, 1)
-            calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
 
-            if (calendar.get(Calendar.MONTH) != displayedDate.get(Calendar.MONTH)) {
-                calendar.add(Calendar.DAY_OF_MONTH, -7)
-            }
-        }
+    calendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+
+} else {
+
+    calendar.set(Calendar.DAY_OF_MONTH, 1)
+
+    val firstDay = calendar.firstDayOfWeek
+
+    val offset = (
+        calendar.get(Calendar.DAY_OF_WEEK) - firstDay + 7
+    ) % 7
+
+    calendar.add(Calendar.DAY_OF_MONTH, -offset)
+}
 
         val grid = GridLayout(this)
         grid.columnCount = 7

@@ -305,6 +305,125 @@ private fun renderCalendarDates() {
 
         calendarContainer.addView(grid)
     }
+renderCalendarEvents()
+}
+
+private fun renderCalendarEvents() {
+
+    val startCalendar = displayedDate.clone() as Calendar
+    val endCalendar = displayedDate.clone() as Calendar
+
+    when (calendarViewMode) {
+
+        "DIA" -> {
+            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
+            startCalendar.set(Calendar.MINUTE, 0)
+            startCalendar.set(Calendar.SECOND, 0)
+            startCalendar.set(Calendar.MILLISECOND, 0)
+
+            endCalendar.timeInMillis = startCalendar.timeInMillis
+            endCalendar.add(Calendar.DAY_OF_MONTH, 1)
+        }
+
+        "SEMANA" -> {
+            startCalendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
+            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
+            startCalendar.set(Calendar.MINUTE, 0)
+            startCalendar.set(Calendar.SECOND, 0)
+            startCalendar.set(Calendar.MILLISECOND, 0)
+
+            endCalendar.timeInMillis = startCalendar.timeInMillis
+            endCalendar.add(Calendar.DAY_OF_MONTH, 7)
+        }
+
+        "MÊS" -> {
+            startCalendar.set(Calendar.DAY_OF_MONTH, 1)
+            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
+            startCalendar.set(Calendar.MINUTE, 0)
+            startCalendar.set(Calendar.SECOND, 0)
+            startCalendar.set(Calendar.MILLISECOND, 0)
+
+            endCalendar.timeInMillis = startCalendar.timeInMillis
+            endCalendar.add(Calendar.MONTH, 1)
+        }
+    }
+
+    val heading = TextView(this)
+    heading.text = "📌 Compromissos"
+    heading.textSize = 18f
+    heading.setTextColor(Color.rgb(25, 48, 78))
+    heading.setPadding(0, 20, 0, 10)
+    calendarContainer.addView(heading)
+
+    if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
+        != PackageManager.PERMISSION_GRANTED
+    ) {
+        val message = TextView(this)
+        message.text = "Autorize o calendário para visualizar os compromissos."
+        calendarContainer.addView(message)
+        return
+    }
+
+    val uri = CalendarContract.Instances.CONTENT_URI
+        .buildUpon()
+        .appendPath(startCalendar.timeInMillis.toString())
+        .appendPath(endCalendar.timeInMillis.toString())
+        .build()
+
+    val projection = arrayOf(
+        CalendarContract.Instances.TITLE,
+        CalendarContract.Instances.BEGIN
+    )
+
+    val cursor = contentResolver.query(
+        uri,
+        projection,
+        null,
+        null,
+        "${CalendarContract.Instances.BEGIN} ASC"
+    )
+
+    val formatter = SimpleDateFormat(
+        "dd/MM/yyyy 'às' HH:mm",
+        Locale("pt", "BR")
+    )
+
+    var count = 0
+
+    cursor?.use {
+        val titleColumn = it.getColumnIndex(
+            CalendarContract.Instances.TITLE
+        )
+
+        val beginColumn = it.getColumnIndex(
+            CalendarContract.Instances.BEGIN
+        )
+
+        while (it.moveToNext()) {
+
+            val title = it.getString(titleColumn)
+            val begin = it.getLong(beginColumn)
+
+            val eventText = TextView(this)
+            eventText.text =
+                "📅 $title\n🕒 ${formatter.format(Date(begin))}"
+
+            eventText.textSize = 15f
+            eventText.setTextColor(Color.DKGRAY)
+            eventText.setPadding(12, 14, 12, 14)
+
+            calendarContainer.addView(eventText)
+            count++
+        }
+    }
+
+    if (count == 0) {
+        val empty = TextView(this)
+        empty.text = "Nenhum compromisso neste período."
+        empty.textSize = 14f
+        empty.setPadding(8, 15, 8, 15)
+        calendarContainer.addView(empty)
+    }
 }
 
 private fun navigateCalendar(direction: Int) {

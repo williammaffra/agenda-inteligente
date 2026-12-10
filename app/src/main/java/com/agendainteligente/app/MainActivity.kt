@@ -791,64 +791,6 @@ private fun navigateCalendar(direction: Int) {
 createCalendarView()
     }
 
-        }
-
-        val start = System.currentTimeMillis()
-        val end = start + 90L * 24 * 60 * 60 * 1000
-
-        val uri = CalendarContract.Instances.CONTENT_URI
-            .buildUpon()
-            .appendPath(start.toString())
-            .appendPath(end.toString())
-            .build()
-
-        val projection = arrayOf(
-            CalendarContract.Instances.TITLE,
-            CalendarContract.Instances.BEGIN
-        )
-
-        val cursor = contentResolver.query(
-            uri,
-            projection,
-            null,
-            null,
-            "${CalendarContract.Instances.BEGIN} ASC"
-        )
-
-        val formatter = SimpleDateFormat(
-            "dd/MM/yyyy 'às' HH:mm",
-            Locale("pt", "BR")
-        )
-
-        val result = StringBuilder()
-
-        cursor?.use {
-            val titleColumn = it.getColumnIndex(
-                CalendarContract.Instances.TITLE
-            )
-
-            val beginColumn = it.getColumnIndex(
-                CalendarContract.Instances.BEGIN
-            )
-
-            while (it.moveToNext()) {
-                val title = it.getString(titleColumn)
-                val begin = it.getLong(beginColumn)
-
-                result.append("• ")
-                result.append(title)
-                result.append("\n")
-                result.append(formatter.format(Date(begin)))
-                result.append("\n\n")
-            }
-        }
-
-        agendaText.text = if (result.isEmpty()) {
-            "Nenhum compromisso nos próximos 90 dias."
-        } else {
-            result.toString()
-        }
-    }
 private fun saveCompletedEvents() {
     getSharedPreferences(
         "agenda_inteligente",

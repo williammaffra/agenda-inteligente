@@ -901,8 +901,7 @@ private fun loadDashboard() {
 
     addDashboardSection("📅 COMPROMISSOS DE HOJE", todayEvents, false)
     addDashboardSection("⏳ PRÓXIMOS COMPROMISSOS", upcomingEvents, false)
-    addDashboardSection("⚠️ COMPROMISSOS ATRASADOS", overdueEvents, false)
-    addDashboardSection("✅ CONCLUÍDOS", finishedEvents, true)
+
 }
 private fun addDashboardSection(
     sectionTitle: String,

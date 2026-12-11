@@ -368,7 +368,6 @@ repeat(totalDays) {
 
         calendarContainer.addView(grid)
     }
-renderCalendarEvents()
 }
 
 private fun renderCalendarEvents() {

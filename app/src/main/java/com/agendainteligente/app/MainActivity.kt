@@ -21,12 +21,14 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import android.content.ContentUris
 
 class MainActivity : Activity() {
 
     private lateinit var dashboardContainer: LinearLayout
 private val completedEvents = mutableSetOf<String>()
     private lateinit var titleInput: EditText
+    private var editingEventId: Long? = null
     private lateinit var dateButton: Button
     private lateinit var timeButton: Button
     private lateinit var reminderButton: Button
@@ -376,9 +378,10 @@ endCalendar.add(Calendar.DAY_OF_MONTH, 1)
         .build()
 
     val projection = arrayOf(
-        CalendarContract.Instances.TITLE,
-        CalendarContract.Instances.BEGIN
-    )
+    CalendarContract.Instances.TITLE,
+    CalendarContract.Instances.BEGIN,
+    CalendarContract.Instances.EVENT_ID
+)
 
     val cursor = contentResolver.query(
         uri,
@@ -404,10 +407,15 @@ endCalendar.add(Calendar.DAY_OF_MONTH, 1)
             CalendarContract.Instances.BEGIN
         )
 
+        val eventIdColumn = it.getColumnIndex(
+    CalendarContract.Instances.EVENT_ID
+        )
+
         while (it.moveToNext()) {
 
             val title = it.getString(titleColumn)
             val begin = it.getLong(beginColumn)
+            val eventId = it.getLong(eventIdColumn)
 
            
 val eventCard = LinearLayout(this)
@@ -420,6 +428,9 @@ cardBackground.cornerRadius = 18f
 cardBackground.setStroke(1, Color.rgb(225, 232, 242))
 
 eventCard.background = cardBackground
+            eventCard.setOnClickListener {
+    editCalendarEvent(eventId)
+}
 
 val eventTitle = TextView(this)
 eventTitle.text = "📅 $title"
@@ -682,9 +693,19 @@ private fun navigateCalendar(direction: Int) {
             return
         }
 
-        try {
-            insertCalendarEvent(title)
-        } catch (e: Exception) {
+       try {
+    if (editingEventId != null) {
+        updateCalendarEvent(editingEventId!!, title)
+    } else {
+        insertCalendarEvent(title)
+    }
+} catch (e: Exception) {
+    Toast.makeText(
+        this,
+        "Não foi possível salvar: ${e.message}",
+        Toast.LENGTH_LONG
+    ).show()
+}
             Toast.makeText(
                 this,
                 "Não foi possível salvar: ${e.message}",
@@ -807,6 +828,79 @@ private fun navigateCalendar(direction: Int) {
 createCalendarView()
     }
 
+    
+private fun updateCalendarEvent(eventId: Long, title: String) {
+
+    val start = eventDate.timeInMillis
+    val end = start + 60 * 60 * 1000L
+
+    val values = ContentValues().apply {
+        put(CalendarContract.Events.TITLE, title)
+        put(CalendarContract.Events.DTSTART, start)
+        put(CalendarContract.Events.DTEND, end)
+        put(
+            CalendarContract.Events.EVENT_TIMEZONE,
+            TimeZone.getDefault().id
+        )
+        put(
+            CalendarContract.Events.HAS_ALARM,
+            if (selectedReminderMinutes.isNotEmpty()) 1 else 0
+        )
+    }
+
+    val eventUri = ContentUris.withAppendedId(
+        CalendarContract.Events.CONTENT_URI,
+        eventId
+    )
+
+    val updated = contentResolver.update(
+        eventUri,
+        values,
+        null,
+        null
+    )
+
+    if (updated == 0) {
+        throw Exception("Não foi possível atualizar o compromisso")
+    }
+
+    contentResolver.delete(
+        CalendarContract.Reminders.CONTENT_URI,
+        "${CalendarContract.Reminders.EVENT_ID} = ?",
+        arrayOf(eventId.toString())
+    )
+
+    selectedReminderMinutes.sorted().forEach { minutes ->
+
+        val reminder = ContentValues().apply {
+            put(CalendarContract.Reminders.EVENT_ID, eventId)
+            put(CalendarContract.Reminders.MINUTES, minutes)
+            put(
+                CalendarContract.Reminders.METHOD,
+                CalendarContract.Reminders.METHOD_ALERT
+            )
+        }
+
+        contentResolver.insert(
+            CalendarContract.Reminders.CONTENT_URI,
+            reminder
+        )
+    }
+
+    editingEventId = null
+
+    Toast.makeText(
+        this,
+        "Compromisso atualizado com sucesso!",
+        Toast.LENGTH_LONG
+    ).show()
+
+    titleInput.text.clear()
+    loadDashboard()
+    createCalendarView()
+}
+
+
 private fun saveCompletedEvents() {
     getSharedPreferences(
         "agenda_inteligente",
@@ -815,6 +909,67 @@ private fun saveCompletedEvents() {
         .putStringSet("concluidos", completedEvents.toSet())
         .apply()
 }
+
+
+private fun editCalendarEvent(eventId: Long) {
+
+    val uri = ContentUris.withAppendedId(
+        CalendarContract.Events.CONTENT_URI,
+        eventId
+    )
+
+    val cursor = contentResolver.query(
+        uri,
+        arrayOf(
+            CalendarContract.Events.TITLE,
+            CalendarContract.Events.DTSTART,
+            CalendarContract.Events.DTEND
+        ),
+        null,
+        null,
+        null
+    )
+
+    cursor?.use {
+        if (it.moveToFirst()) {
+
+            val title = it.getString(0) ?: ""
+            val start = it.getLong(1)
+            val end = it.getLong(2)
+
+            titleInput.setText(title)
+
+            eventDate.timeInMillis = start
+
+            editingEventId = eventId
+
+selectedReminderMinutes.clear()
+
+val reminderCursor = contentResolver.query(
+    CalendarContract.Reminders.CONTENT_URI,
+    arrayOf(CalendarContract.Reminders.MINUTES),
+    "${CalendarContract.Reminders.EVENT_ID} = ?",
+    arrayOf(eventId.toString()),
+    null
+)
+
+reminderCursor?.use {
+    while (it.moveToNext()) {
+        selectedReminderMinutes.add(it.getInt(0))
+    }
+}
+
+updateReminderText()
+
+            Toast.makeText(
+                this,
+                "Compromisso carregado para edição. Altere os dados e salve.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+}
+
 
 
 private fun loadDashboard() {

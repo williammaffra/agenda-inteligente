@@ -428,8 +428,36 @@ cardBackground.cornerRadius = 18f
 cardBackground.setStroke(1, Color.rgb(225, 232, 242))
 
 eventCard.background = cardBackground
-            eventCard.setOnClickListener {
-    editCalendarEvent(eventId)
+
+var touchStartX = 0f
+var touchStartY = 0f
+
+eventCard.setOnTouchListener { view, event ->
+
+    when (event.action) {
+
+        android.view.MotionEvent.ACTION_DOWN -> {
+            touchStartX = event.x
+            touchStartY = event.y
+            true
+        }
+
+        android.view.MotionEvent.ACTION_UP -> {
+
+            val deltaX = event.x - touchStartX
+            val deltaY = event.y - touchStartY
+
+            if (deltaX > 100 && kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY) * 1.5f) {
+                editCalendarEvent(eventId)
+            }
+
+            true
+        }
+
+        android.view.MotionEvent.ACTION_CANCEL -> true
+
+        else -> true
+    }
 }
 
 val eventTitle = TextView(this)

@@ -283,34 +283,88 @@ private fun renderCalendarDates() {
 
         val totalDays = if (calendarViewMode == "SEMANA") 7 else 42
 
-        repeat(totalDays) {
+        
+repeat(totalDays) {
 
-            val date = calendar.clone() as Calendar
-            val dayButton = makeButton(
-                calendar.get(Calendar.DAY_OF_MONTH).toString()
-            )
+    val date = calendar.clone() as Calendar
 
-            val sameMonth = calendar.get(Calendar.MONTH) ==
-                displayedDate.get(Calendar.MONTH)
+    val dayNumber = calendar.get(Calendar.DAY_OF_MONTH)
 
-            dayButton.alpha = if (
-                calendarViewMode == "MÊS" && !sameMonth
-            ) 0.35f else 1f
+    val sameMonth =
+        calendar.get(Calendar.MONTH) ==
+        displayedDate.get(Calendar.MONTH)
 
-            dayButton.setOnClickListener {
-                displayedDate.timeInMillis = date.timeInMillis
-                calendarViewMode = "DIA"
-                createCalendarView()
-            }
+    val isToday =
+        calendar.get(Calendar.YEAR) == Calendar.getInstance().get(Calendar.YEAR) &&
+        calendar.get(Calendar.DAY_OF_YEAR) == Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
 
-            grid.addView(dayButton, GridLayout.LayoutParams().apply {
-                width = 0
-                height = 48
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-            })
+    val isSelected =
+        calendar.get(Calendar.YEAR) == displayedDate.get(Calendar.YEAR) &&
+        calendar.get(Calendar.DAY_OF_YEAR) == displayedDate.get(Calendar.DAY_OF_YEAR)
 
-            calendar.add(Calendar.DAY_OF_MONTH, 1)
+    val dayButton = object : TextView(this) {
+        override fun onMeasure(
+            widthMeasureSpec: Int,
+            heightMeasureSpec: Int
+        ) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            setMeasuredDimension(measuredWidth, measuredWidth)
         }
+    }
+
+    dayButton.text = dayNumber.toString()
+    dayButton.textSize = 15f
+    dayButton.gravity = Gravity.CENTER
+    dayButton.includeFontPadding = false
+    dayButton.setPadding(2, 2, 2, 2)
+
+    dayButton.alpha = if (
+        calendarViewMode == "MÊS" && !sameMonth
+    ) 0.35f else 1f
+
+    dayButton.setTextColor(
+        if (isToday || isSelected) Color.WHITE
+        else Color.rgb(25, 48, 78)
+    )
+
+    val background = android.graphics.drawable.GradientDrawable()
+
+    background.shape =
+        android.graphics.drawable.GradientDrawable.RECTANGLE
+
+    background.cornerRadius = 10f
+
+    background.setColor(
+        when {
+            isToday -> Color.rgb(32, 91, 160)
+            isSelected -> Color.rgb(90, 145, 205)
+            else -> Color.rgb(240, 244, 250)
+        }
+    )
+
+    dayButton.background = background
+
+    dayButton.setOnClickListener {
+        displayedDate.timeInMillis = date.timeInMillis
+        calendarViewMode = "DIA"
+        createCalendarView()
+    }
+
+    grid.addView(
+        dayButton,
+        GridLayout.LayoutParams().apply {
+            width = 0
+            height = 48
+            columnSpec = GridLayout.spec(
+                GridLayout.UNDEFINED,
+                1f
+            )
+            setMargins(3, 3, 3, 3)
+        }
+    )
+
+    calendar.add(Calendar.DAY_OF_MONTH, 1)
+}
 
         calendarContainer.addView(grid)
     }
@@ -357,14 +411,7 @@ private fun renderCalendarEvents() {
         }
     }
 
-    val heading = TextView(this)
-    heading.text = "📌 Compromissos"
-    heading.textSize = 18f
-    heading.setTextColor(Color.rgb(25, 48, 78))
-    heading.setPadding(0, 20, 0, 10)
-    calendarContainer.addView(heading)
-
-    if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
+       if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
         != PackageManager.PERMISSION_GRANTED
     ) {
         val message = TextView(this)

@@ -409,16 +409,43 @@ endCalendar.add(Calendar.DAY_OF_MONTH, 1)
             val title = it.getString(titleColumn)
             val begin = it.getLong(beginColumn)
 
-            val eventText = TextView(this)
-            eventText.text =
-                "📅 $title\n🕒 ${formatter.format(Date(begin))}"
+           
+val eventCard = LinearLayout(this)
+eventCard.orientation = LinearLayout.VERTICAL
+eventCard.setPadding(20, 16, 20, 16)
 
-            eventText.textSize = 15f
-            eventText.setTextColor(Color.DKGRAY)
-            eventText.setPadding(12, 14, 12, 14)
+val cardBackground = android.graphics.drawable.GradientDrawable()
+cardBackground.setColor(Color.WHITE)
+cardBackground.cornerRadius = 18f
+cardBackground.setStroke(1, Color.rgb(225, 232, 242))
 
-            calendarContainer.addView(eventText)
-            count++
+eventCard.background = cardBackground
+
+val eventTitle = TextView(this)
+eventTitle.text = "📅 $title"
+eventTitle.textSize = 16f
+eventTitle.setTextColor(Color.rgb(25, 48, 78))
+eventTitle.setTypeface(null, android.graphics.Typeface.BOLD)
+
+val eventTime = TextView(this)
+eventTime.text = "🕒 ${formatter.format(Date(begin))}"
+eventTime.textSize = 14f
+eventTime.setTextColor(Color.rgb(32, 91, 160))
+eventTime.setPadding(0, 8, 0, 0)
+
+eventCard.addView(eventTitle)
+eventCard.addView(eventTime)
+
+val cardParams = LinearLayout.LayoutParams(
+    ViewGroup.LayoutParams.MATCH_PARENT,
+    ViewGroup.LayoutParams.WRAP_CONTENT
+)
+cardParams.setMargins(8, 8, 8, 8)
+
+calendarContainer.addView(eventCard, cardParams)
+
+count++
+
         }
     }
 

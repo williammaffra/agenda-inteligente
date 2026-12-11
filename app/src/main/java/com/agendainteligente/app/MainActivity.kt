@@ -693,19 +693,13 @@ private fun navigateCalendar(direction: Int) {
             return
         }
 
-       try {
-    if (editingEventId != null) {
-        updateCalendarEvent(editingEventId!!, title)
-    } else {
-        insertCalendarEvent(title)
-    }
-} catch (e: Exception) {
-    Toast.makeText(
-        this,
-        "Não foi possível salvar: ${e.message}",
-        Toast.LENGTH_LONG
-    ).show()
-}
+               try {
+            if (editingEventId != null) {
+                updateCalendarEvent(editingEventId!!, title)
+            } else {
+                insertCalendarEvent(title)
+            }
+        } catch (e: Exception) {
             Toast.makeText(
                 this,
                 "Não foi possível salvar: ${e.message}",

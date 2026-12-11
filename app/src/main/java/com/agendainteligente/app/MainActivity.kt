@@ -898,10 +898,19 @@ private fun loadDashboard() {
         upcomingEvents,
         false
     )
+    
+val ultimoConcluido = getSharedPreferences(
+    "agenda_inteligente",
+    MODE_PRIVATE
+).getString("ultimo_concluido", null)
+
+val ultimoConcluidoList = finishedEvents.filter {
+    it.third == ultimoConcluido
+}
 
     addDashboardSection(
         "✅ COMPROMISSOS CONCLUÍDOS",
-        finishedEvents,
+        ultimoConcluidoList,
         true
     )
 }
@@ -966,11 +975,21 @@ private fun addDashboardSection(
 
         actionButton.setOnClickListener {
 
-           if (isCompletedSection) {
+               if (isCompletedSection) {
     completedEvents.remove(event.third)
+
+    getSharedPreferences("agenda_inteligente", MODE_PRIVATE)
+        .edit()
+        .remove("ultimo_concluido")
+        .apply()
+
 } else {
-    completedEvents.clear()
     completedEvents.add(event.third)
+
+    getSharedPreferences("agenda_inteligente", MODE_PRIVATE)
+        .edit()
+        .putString("ultimo_concluido", event.third)
+        .apply()
 }
 
             saveCompletedEvents()

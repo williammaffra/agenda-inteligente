@@ -830,7 +830,7 @@ private fun loadDashboard() {
     }.timeInMillis
 
     val start = now - 365L * 24 * 60 * 60 * 1000
-    val end = now + 90L * 24 * 60 * 60 * 1000
+    val end = now + 7L * 24 * 60 * 60 * 1000
 
     val uri = CalendarContract.Instances.CONTENT_URI
         .buildUpon()
@@ -973,11 +973,12 @@ private fun addDashboardSection(
 
         actionButton.setOnClickListener {
 
-            if (isCompletedSection) {
-                completedEvents.remove(event.third)
-            } else {
-                completedEvents.add(event.third)
-            }
+           if (isCompletedSection) {
+    completedEvents.remove(event.third)
+} else {
+    completedEvents.clear()
+    completedEvents.add(event.third)
+}
 
             saveCompletedEvents()
             loadDashboard()

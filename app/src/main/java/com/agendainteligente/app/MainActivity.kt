@@ -142,14 +142,7 @@ createCalendarView()
         saveButton.setOnClickListener { saveEvent() }
         layout.addView(saveButton, params())
 
-        val agendaHeading = TextView(this)
-        agendaHeading.text = "📅 Próximos compromissos"
-        agendaHeading.textSize = 21f
-        agendaHeading.setTextColor(Color.rgb(25, 48, 78))
-        agendaHeading.setPadding(0, 25, 0, 15)
-        layout.addView(agendaHeading)
-
-        dashboardContainer = LinearLayout(this)
+              dashboardContainer = LinearLayout(this)
 dashboardContainer.orientation = LinearLayout.VERTICAL
 dashboardContainer.setPadding(12, 12, 12, 12)
 dashboardContainer.setBackgroundColor(Color.WHITE)

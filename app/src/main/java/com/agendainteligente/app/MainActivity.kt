@@ -187,30 +187,9 @@ private fun createCalendarView() {
 
     calendarContainer.addView(navigation, params())
 
-    val modes = LinearLayout(this)
-    modes.orientation = LinearLayout.HORIZONTAL
-
-    listOf("DIA", "SEMANA", "MÊS").forEach { mode ->
-
-        val button = makeButton(mode)
-
-        button.setOnClickListener {
-            calendarViewMode = mode
-            createCalendarView()
-        }
-
-        modes.addView(
-            button,
-            LinearLayout.LayoutParams(
-                0,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                1f
-            )
-        )
-    }
-
-    calendarContainer.addView(modes)
+   
 renderCalendarDates()
+renderCalendarEvents()
 }
 
 private fun renderCalendarDates() {
@@ -345,10 +324,9 @@ repeat(totalDays) {
     dayButton.background = background
 
     dayButton.setOnClickListener {
-        displayedDate.timeInMillis = date.timeInMillis
-        calendarViewMode = "DIA"
-        createCalendarView()
-    }
+    displayedDate.timeInMillis = date.timeInMillis
+    createCalendarView()
+}
 
     grid.addView(
         dayButton,
@@ -375,41 +353,13 @@ private fun renderCalendarEvents() {
     val startCalendar = displayedDate.clone() as Calendar
     val endCalendar = displayedDate.clone() as Calendar
 
-    when (calendarViewMode) {
+    startCalendar.set(Calendar.HOUR_OF_DAY, 0)
+startCalendar.set(Calendar.MINUTE, 0)
+startCalendar.set(Calendar.SECOND, 0)
+startCalendar.set(Calendar.MILLISECOND, 0)
 
-        "DIA" -> {
-            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
-            startCalendar.set(Calendar.MINUTE, 0)
-            startCalendar.set(Calendar.SECOND, 0)
-            startCalendar.set(Calendar.MILLISECOND, 0)
-
-            endCalendar.timeInMillis = startCalendar.timeInMillis
-            endCalendar.add(Calendar.DAY_OF_MONTH, 1)
-        }
-
-        "SEMANA" -> {
-            startCalendar.set(Calendar.DAY_OF_WEEK, Calendar.SUNDAY)
-            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
-            startCalendar.set(Calendar.MINUTE, 0)
-            startCalendar.set(Calendar.SECOND, 0)
-            startCalendar.set(Calendar.MILLISECOND, 0)
-
-            endCalendar.timeInMillis = startCalendar.timeInMillis
-            endCalendar.add(Calendar.DAY_OF_MONTH, 7)
-        }
-
-        "MÊS" -> {
-            startCalendar.set(Calendar.DAY_OF_MONTH, 1)
-            startCalendar.set(Calendar.HOUR_OF_DAY, 0)
-            startCalendar.set(Calendar.MINUTE, 0)
-            startCalendar.set(Calendar.SECOND, 0)
-            startCalendar.set(Calendar.MILLISECOND, 0)
-
-            endCalendar.timeInMillis = startCalendar.timeInMillis
-            endCalendar.add(Calendar.MONTH, 1)
-        }
-    }
-
+endCalendar.timeInMillis = startCalendar.timeInMillis
+endCalendar.add(Calendar.DAY_OF_MONTH, 1)
        if (checkSelfPermission(Manifest.permission.READ_CALENDAR)
         != PackageManager.PERMISSION_GRANTED
     ) {

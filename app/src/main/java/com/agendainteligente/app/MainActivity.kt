@@ -800,6 +800,7 @@ private fun saveCompletedEvents() {
         .apply()
 }
 
+
 private fun loadDashboard() {
 
     dashboardContainer.removeAllViews()
@@ -854,6 +855,7 @@ private fun loadDashboard() {
 
     val todayEvents = mutableListOf<Triple<String, Long, String>>()
     val upcomingEvents = mutableListOf<Triple<String, Long, String>>()
+    val finishedEvents = mutableListOf<Triple<String, Long, String>>()
 
     cursor?.use {
 
@@ -871,12 +873,18 @@ private fun loadDashboard() {
 
             val key = "$eventId-$begin"
 
-            // Ignorar compromissos concluídos ou encerrados
-            if (key in completedEvents || finish <= now) {
+            val event = Triple(title, begin, key)
+
+            // Mostrar compromissos já concluídos
+            if (key in completedEvents) {
+                finishedEvents.add(event)
                 continue
             }
 
-            val event = Triple(title, begin, key)
+            // Ignorar compromissos encerrados
+            if (finish <= now) {
+                continue
+            }
 
             if (begin >= todayStart && begin < tomorrow) {
                 todayEvents.add(event)
@@ -897,8 +905,13 @@ private fun loadDashboard() {
         upcomingEvents,
         false
     )
-}
 
+    addDashboardSection(
+        "✅ COMPROMISSOS CONCLUÍDOS",
+        finishedEvents,
+        true
+    )
+}
 private fun addDashboardSection(
     sectionTitle: String,
     events: List<Triple<String, Long, String>>,
